@@ -12,7 +12,7 @@ param(
 $ErrorActionPreference = "Stop"
 
 # Refresh PATH in current PowerShell session so newly installed gcloud works immediately
-$env:Path = [Environment]::GetEnvironmentVariable("Path", "Machine") + ";" + [Environment]::GetEnvironmentVariable("User", "Path")
+$env:Path = [Environment]::GetEnvironmentVariable("Path", "Machine") + ";" + [Environment]::GetEnvironmentVariable("Path", "User")
 if (-not (Get-Command gcloud -ErrorAction SilentlyContinue)) {
     $gcloudCmd = "$env:LOCALAPPDATA\Google\Cloud SDK\google-cloud-sdk\bin\gcloud.cmd"
     if (Test-Path $gcloudCmd) { Set-Alias -Name gcloud -Value $gcloudCmd }
@@ -22,25 +22,38 @@ if (-not (Get-Command gcloud -ErrorAction SilentlyContinue)) {
 Push-Location $PSScriptRoot
 try {
     Write-Host "Checking Google Cloud authentication..." -ForegroundColor Cyan
-    $activeAcct = (gcloud auth list --filter="status:ACTIVE" --format="value(account)") 2>$null
+    $prevErr = $ErrorActionPreference
+    $ErrorActionPreference = "Continue"
+    $activeAcct = (gcloud auth list --filter="status:ACTIVE" --format="value(account)" 2>$null)
+    $ErrorActionPreference = $prevErr
+
     if (-not $activeAcct) {
         Write-Host "Launching interactive Google Cloud login..." -ForegroundColor Yellow
+        $ErrorActionPreference = "Continue"
         gcloud auth login
+        if ($LASTEXITCODE -ne 0) { throw "Google Cloud login failed." }
+        $ErrorActionPreference = "Stop"
     } else {
         Write-Host "Authenticated as: $activeAcct" -ForegroundColor Green
     }
 
     if (-not $ProjectId) {
         Write-Host "`nAvailable GCP Projects:" -ForegroundColor Cyan
+        $ErrorActionPreference = "Continue"
         gcloud projects list --format="table(projectId,name,lifecycleState)"
+        $ErrorActionPreference = "Stop"
         $ProjectId = Read-Host "`nEnter your billing-enabled GCP Project ID"
     }
     if (-not $ProjectId) { throw "GCP Project ID is required." }
 
+    $ErrorActionPreference = "Continue"
     gcloud config set project $ProjectId
+    if ($LASTEXITCODE -ne 0) { throw "Failed to set GCP project $ProjectId." }
 
     Write-Host "Enabling Cloud Run, Cloud Build, and Artifact Registry APIs..." -ForegroundColor Cyan
     gcloud services enable run.googleapis.com cloudbuild.googleapis.com artifactregistry.googleapis.com
+    if ($LASTEXITCODE -ne 0) { throw "Failed to enable GCP APIs (check billing on $ProjectId)." }
+    $ErrorActionPreference = "Stop"
 
     $geminiKey = $env:GEMINI_API_KEY
     if (-not $geminiKey) {
@@ -60,14 +73,17 @@ try {
         Write-Host "Deploying without GEMINI_API_KEY (explicit DEMO MODE active)..." -ForegroundColor Yellow
     }
 
+    $ErrorActionPreference = "Continue"
     gcloud run deploy $ServiceName `
         --source . `
         --region $Region `
         --allow-unauthenticated `
         --port 8080 `
         --set-env-vars $envVars
+    if ($LASTEXITCODE -ne 0) { throw "Cloud Run deployment failed." }
 
     $serviceUrl = (gcloud run services describe $ServiceName --region $Region --format="value(status.url)")
+    $ErrorActionPreference = "Stop"
     Write-Host "`nLive Cloud Run URL: $serviceUrl" -ForegroundColor Green
 
     if ($RebuildAndroidApk -and $serviceUrl) {
