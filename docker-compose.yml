@@ -1,0 +1,37 @@
+services:
+  postgis:
+    image: postgis/postgis:16-3.4
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-pathfind}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-pathfind}
+      POSTGRES_DB: ${POSTGRES_DB:-pathfind_ai}
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgis_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U pathfind -d pathfind_ai"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  pathfind-app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    environment:
+      DATABASE_URL: postgresql+psycopg2://${POSTGRES_USER:-pathfind}:${POSTGRES_PASSWORD:-pathfind}@postgis:5432/${POSTGRES_DB:-pathfind_ai}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-2.5-flash}
+      PORT: 8080
+    ports:
+      - "8080:8080"
+    depends_on:
+      postgis:
+        condition: service_healthy
+    volumes:
+      - uploads_data:/app/uploads
+
+volumes:
+  postgis_data:
+  uploads_data:
