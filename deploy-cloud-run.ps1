@@ -79,6 +79,8 @@ try {
         --region $Region `
         --allow-unauthenticated `
         --port 8080 `
+        --memory 1Gi `
+        --quiet `
         --set-env-vars $envVars
     if ($LASTEXITCODE -ne 0) { throw "Cloud Run deployment failed." }
 
