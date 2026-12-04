@@ -209,7 +209,11 @@ def create_report(payload: ReportCreate, db: Session = Depends(get_db)):
             entity_type="accessibility_reports",
             entity_id=report_code,
             actor="citizen_or_inspector",
-            details={"category": payload.defect_category, "severity": payload.severity},
+            details={
+                "category": payload.defect_category,
+                "severity": payload.severity,
+                "sandbox_contact": "riteshdadashinde472@gmail.com",
+            },
             is_demo_data=True,
         )
     )

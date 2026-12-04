@@ -6,14 +6,18 @@
 
 Unlike conventional accessible navigation apps or one-off citizen complaint portals, PathFind AI connects isolated accessibility defects into a temporal **Failure Genealogy**, detects single-point **Network Breakpoints**, quantifies civic burden via an explainable **Accessibility Debt Index**, tracks **Repair Durability**, and generates evidence-backed **Preventive Design Intelligence**.
 
+> **Live Cloud Run Demo**: https://pathfind-ai-796912237918.asia-south1.run.app
+
 ---
 
-## Transparency & Data Integrity Principles
+## Hackathon Concept & Non-Affiliation Notice
 
-1. **DEMO DATA Notice**: All pre-loaded assets, pedestrian segments, reports, interventions, and recommendations around Civil Court Metro Station are **synthetic DEMO DATA** (`is_demo_data = true`), not official Pune Municipal Corporation (PMC), MahaMetro, or government inspection records.
-2. **AI Mode Notice**: Uses the official Google Gen AI SDK (`google-genai`) with Gemini Vision structured JSON output when `GEMINI_API_KEY` is configured. When `GEMINI_API_KEY` is omitted, the backend runs an explicitly labelled **`DEMO MODE`** deterministic analyzer—never presenting mock output as real Gemini inference.
-3. **Provenance Separation**: Every asset, segment, and report tracks `field_verified`, `citizen_reported`, `ai_predicted`, or `unknown`. **`Unknown` never means accessible** and is strictly excluded from verified accessible routing.
-4. **Evidence vs. Hypotheses**: Gemini Vision separates directly visible `observed_facts` from unverified `possible_root_causes` and explicit `evidence_limitations`. Repairs are never automatically marked verified from visual comparison alone.
+1. **Independent Concept Prototype**: PathFind AI is an independent hackathon concept built for GDG Pune. It is **not affiliated with, endorsed by, or connected to any municipal, transit, or government authority**, and no real-world complaints are ever dispatched externally.
+2. **Sandbox Contact**: All simulated complaint submissions, escalation previews, and demo review records route solely within this demo sandbox using `riteshdadashinde472@gmail.com`.
+3. **DEMO DATA Notice**: All pre-loaded assets, pedestrian segments, reports, interventions, and recommendations around Civil Court Metro Station are **synthetic DEMO DATA** (`is_demo_data = true`).
+4. **AI Mode Notice**: Uses the official Google Gen AI SDK (`google-genai`) with Gemini Vision structured JSON output when `GEMINI_API_KEY` is configured. When `GEMINI_API_KEY` is omitted, the backend runs an explicitly labelled **`DEMO MODE`** deterministic analyzer—never presenting mock output as real Gemini inference.
+5. **Provenance Separation**: Every asset, segment, and report tracks `field_verified`, `citizen_reported`, `ai_predicted`, or `unknown`. **`Unknown` never means accessible** and is strictly excluded from verified accessible routing.
+6. **Evidence vs. Hypotheses**: Gemini Vision separates directly visible `observed_facts` from unverified `possible_root_causes` and explicit `evidence_limitations`. Repairs are never automatically marked verified from visual comparison alone.
 
 ---
 

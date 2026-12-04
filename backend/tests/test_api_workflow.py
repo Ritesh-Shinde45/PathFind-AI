@@ -108,7 +108,9 @@ def test_full_14_step_demonstration_workflow(client):
     # Admin overview & hotspots also succeed
     assert client.get("/api/prevention/hotspots").status_code == 200
     assert client.get("/api/admin/overview").status_code == 200
-    assert client.get("/health").status_code == 200
+    health = client.get("/health")
+    assert health.status_code == 200
+    assert health.json()["demo_contact_email"] == "riteshdadashinde472@gmail.com"
 
     # Reset demo data should cleanly wipe runtime images & reports without FK errors
     reset_resp = client.post("/api/admin/reset-demo")

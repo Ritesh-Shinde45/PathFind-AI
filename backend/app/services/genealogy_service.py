@@ -89,7 +89,7 @@ def _generate_hypotheses_for_cluster(
                 "Inadequate recurring enforcement after temporary clearances",
                 "Hypothesis: Past interventions only cleared obstructions temporarily without sustained enforcement or signage.",
                 min(0.86, 0.55 + 0.09 * repairs_count),
-                "Review municipal tow/enforcement logs and signage visibility from rider approach angle.",
+                "Review simulated enforcement/patrol demo logs and signage visibility from rider approach angle.",
             ),
             (
                 "Suboptimal ramp placement adjacent to drop-off/parking bay",

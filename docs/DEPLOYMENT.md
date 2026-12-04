@@ -28,9 +28,13 @@ Expected verified download URL once published:
 
 ---
 
-## 2. Google Cloud Run Deployment
+## 2. Google Cloud Run Deployment (Live Demo)
 
-Install and authenticate Google Cloud CLI (`gcloud`), enable Cloud Run & Artifact Registry, and deploy using the root `Dockerfile`:
+- **Live Service URL**: `https://pathfind-ai-796912237918.asia-south1.run.app`
+- **GCP Project ID**: `project-7c06c444-8565-411b-9c1` (`asia-south1`)
+- **Hackathon Sandbox Scope**: Publicly accessible concept demo using synthetic data and `DEMO_CONTACT_EMAIL=riteshdadashinde472@gmail.com` (never contacts external authorities).
+
+Install and authenticate Google Cloud CLI (`gcloud`), enable Cloud Run & Artifact Registry, and deploy using the root `Dockerfile` (or run `.\deploy-cloud-run.ps1 -RebuildAndroidApk`):
 
 ```powershell
 # 1. Install Google Cloud CLI (if not installed)

@@ -20,7 +20,9 @@ export function RepairVerifyPage() {
     'Installed protective bollards and cleared two-wheeler encroachment (DEMO)'
   );
   const [interventionType, setInterventionType] = useState('structural_redesign');
-  const [performedBy, setPerformedBy] = useState('PMC / Metro Field Crew (Demo)');
+  const [performedBy, setPerformedBy] = useState(
+    'Hackathon Demo Reviewer (riteshdadashinde472@gmail.com)'
+  );
   const [costInr, setCostInr] = useState('8500');
 
   // Verification & comparison form

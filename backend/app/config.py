@@ -25,6 +25,7 @@ class Settings(BaseSettings):
     demo_station_name: str = "Civil Court Metro Station"
     demo_station_lat: float = 18.5308
     demo_station_lon: float = 73.8475
+    demo_contact_email: str = "riteshdadashinde472@gmail.com"
 
     # Storage & CORS
     upload_dir: str = "./uploads"

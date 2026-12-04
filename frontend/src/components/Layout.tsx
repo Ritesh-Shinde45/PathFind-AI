@@ -157,9 +157,11 @@ export function Layout() {
           <div className="flex items-center gap-2">
             <SlidersHorizontal className="w-4 h-4 text-amber-700 shrink-0" />
             <span>
-              <strong>ILLUSTRATIVE DEMO DATA:</strong> Default station is{' '}
-              <strong>Civil Court Metro Station, Pune</strong>. Synthetic hackathon records — not
-              official PMC/MahaMetro inspections. <em>Unknown status never implies accessible.</em>
+              <strong>HACKATHON CONCEPT DEMO:</strong> Illustrative sandbox around{' '}
+              <strong>Civil Court Metro Station, Pune</strong>. Not affiliated with or connected to
+              any civic/transit authority; simulated reports route only to{' '}
+              <strong>riteshdadashinde472@gmail.com</strong>.{' '}
+              <em>Unknown status never implies accessible.</em>
             </span>
           </div>
           <span

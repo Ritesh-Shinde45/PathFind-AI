@@ -39,4 +39,5 @@
 $$\text{Accessibility Debt} = \sum \left(\text{Severity} \times \text{Duration} \times \text{Mobility Impact} \times \text{Evidence Confidence} \times \text{Recurrence Multiplier}\right)$$
 
 - Normalized onto a `0–100` dashboard scale per mobility group (`Wheelchair users`, `Blind and low-vision pedestrians`, `Elderly pedestrians`, `General pedestrians`).
-- Weights are configurable in real time and clearly labelled as an experimental project metric rather than an official municipal standard.
+- Weights are configurable in real time and clearly labelled as an experimental hackathon concept metric rather than an official civic or government standard.
+- All simulated complaints, review workflows, and sandbox notifications use `riteshdadashinde472@gmail.com` and never contact or file reports with any external authority.

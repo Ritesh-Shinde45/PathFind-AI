@@ -27,6 +27,7 @@ def health_check(db: Session = Depends(get_db)):
         "database_backend": "postgresql+postgis" if settings.is_postgres else "sqlite_demo_fallback",
         "ai_mode": "demo_mode" if settings.ai_demo_mode else "gemini",
         "gemini_model": settings.gemini_model,
+        "demo_contact_email": settings.demo_contact_email,
         "demo_station": {
             "name": settings.demo_station_name,
             "lat": settings.demo_station_lat,

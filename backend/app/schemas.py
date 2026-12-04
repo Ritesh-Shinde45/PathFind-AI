@@ -228,7 +228,7 @@ class RepairCreate(BaseModel):
     intervention_type: Literal[
         "temporary_clearance", "physical_repair", "signage", "structural_redesign"
     ] = "temporary_clearance"
-    performed_by: str = "Municipal Field Crew (Demo)"
+    performed_by: str = "Hackathon Demo Reviewer (riteshdadashinde472@gmail.com)"
     notes: Optional[str] = None
     cost_estimate_inr: Optional[float] = None
 

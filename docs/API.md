@@ -1,10 +1,11 @@
 # PathFind AI — REST API Reference
 
-Interactive OpenAPI documentation is available at `/docs` when the FastAPI backend is running.
+Interactive OpenAPI documentation is available at `/docs` (e.g., `https://pathfind-ai-796912237918.asia-south1.run.app/docs`).
+All submissions operate strictly inside the hackathon demo sandbox (routing contact: `riteshdadashinde472@gmail.com`) and never forward complaints to any external authority.
 
 | Method | Path | Purpose |
 | --- | --- | --- |
-| `GET` | `/health` | Service health, DB backend (`postgresql+postgis` or `sqlite_demo_fallback`), AI mode (`gemini` or `demo_mode`), demo station config |
+| `GET` | `/health` | Service health, DB backend (`postgresql+postgis` or `sqlite_demo_fallback`), AI mode (`gemini` or `demo_mode`), `demo_contact_email`, demo station config |
 | `GET` | `/api/map/overview` | All assets, pedestrian segments, and NetworkX breakpoint analysis for Civil Court Metro |
 | `GET` | `/api/map/network-analysis` | Compute strict vs. potential reachability, bridges, critical breakpoints, and alternative accessible path |
 | `PATCH` | `/api/map/segments/{segment_id}` | Inspector update of segment accessibility & field verification provenance |

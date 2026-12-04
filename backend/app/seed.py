@@ -1,9 +1,11 @@
 """Synthetic DEMO DATA seeding around Civil Court Metro Station, Pune.
 
 CRITICAL DATA RULE:
-Every seeded asset, segment, report, repair, verification, and recommendation is
-explicitly flagged with `is_demo_data = True` and clearly labelled as synthetic DEMO DATA,
-never fabricated real PMC, MahaMetro, or government inspection records.
+This is an independent hackathon concept prototype. Every seeded asset, segment,
+report, repair, verification, and recommendation is explicitly flagged with
+`is_demo_data = True` and clearly labelled as synthetic DEMO DATA.
+Nothing is connected to or submitted to any civic or transit authority;
+simulated complaint/review routing uses `riteshdadashinde472@gmail.com`.
 """
 
 from datetime import datetime, timedelta, timezone
@@ -461,9 +463,9 @@ def seed_demo_data(db: Session, force_reset: bool = False) -> bool:
     int1 = RepairIntervention(
         intervention_code="REP-INT-0001",
         report_id=rep1.id,
-        action_taken="Cleared parked two-wheelers & issued verbal warning (DEMO)",
+        action_taken="Cleared parked two-wheelers & logged demo warning (DEMO)",
         intervention_type="temporary_clearance",
-        performed_by="Demo Station Security Crew",
+        performed_by="Hackathon Demo Reviewer (riteshdadashinde472@gmail.com)",
         notes="Vehicles removed without installing bollards or physical curb barrier.",
         cost_estimate_inr=0.0,
         status="failed_recurred",
@@ -476,7 +478,7 @@ def seed_demo_data(db: Session, force_reset: bool = False) -> bool:
         report_id=rep2.id,
         action_taken="Cleared ramp again & painted temporary yellow stripe (DEMO)",
         intervention_type="temporary_clearance",
-        performed_by="Demo Traffic Wardens",
+        performed_by="Hackathon Demo Volunteer (riteshdadashinde472@gmail.com)",
         notes="Paint faded quickly; no physical separation added.",
         cost_estimate_inr=1200.0,
         status="failed_recurred",

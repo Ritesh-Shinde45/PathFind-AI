@@ -158,8 +158,8 @@ def compute_accessibility_debt(
     return {
         "metric_label": "Proposed Project Metric — Accessibility Debt Index (DEMO DATA)",
         "disclaimer": (
-            "This Accessibility Debt Index is a proposed experimental project metric for hackathon decision support, "
-            "NOT an officially recognized municipal or PMC civic standard."
+            "This Accessibility Debt Index is a proposed experimental hackathon concept metric for decision-support "
+            "demonstration only—NOT an official civic or government standard."
         ),
         "formula": "SUM(Defect Severity x Duration Factor x Mobility Impact x Evidence Confidence x Recurrence Multiplier)",
         "weights": cfg.model_dump(),

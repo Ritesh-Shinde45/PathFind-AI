@@ -64,8 +64,9 @@ def refresh_preventive_recommendations(db: Session) -> List[PreventiveRecommenda
                     ],
                     confidence=round(min(0.91, 0.65 + 0.06 * len(reports)), 2),
                     suggested_field_investigation=(
-                        "Conduct a 2-hour peak-window site survey at Gate B curb ramp with Pune Metro and PMC traffic "
-                        "engineers to measure turning radius, bollard spacing, and alternative two-wheeler bay capacity."
+                        "Conduct a 2-hour peak-window site observation study around Gate B curb ramp with the "
+                        "hackathon demo review team (riteshdadashinde472@gmail.com) to measure turning radius, "
+                        "bollard spacing, and alternative two-wheeler bay layout."
                     ),
                     priority_level="critical",
                     status="proposed",

@@ -409,6 +409,12 @@ export function CitizenReportPage() {
             </div>
           </div>
 
+          <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-950">
+            <strong>Hackathon Concept Sandbox:</strong> Reports are stored only in this demo
+            database (demo contact: <strong>riteshdadashinde472@gmail.com</strong>). No real
+            complaint is sent to any municipal or transit authority.
+          </div>
+
           <button
             type="submit"
             disabled={submitting}
