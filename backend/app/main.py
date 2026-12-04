@@ -10,7 +10,7 @@ from fastapi.staticfiles import StaticFiles
 
 from app.config import get_settings
 from app.database import SessionLocal, init_db
-from app.routers import admin, debt, genealogy, health, map_data, prevention, repairs, reports
+from app.routers import admin, auth, debt, genealogy, health, map_data, prevention, repairs, reports
 from app.seed import seed_demo_data
 
 settings = get_settings()
@@ -19,11 +19,12 @@ settings = get_settings()
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     init_db()
-    db = SessionLocal()
-    try:
-        seed_demo_data(db)
-    finally:
-        db.close()
+    if settings.auto_seed_demo:
+        db = SessionLocal()
+        try:
+            seed_demo_data(db)
+        finally:
+            db.close()
     yield
 
 
@@ -50,6 +51,7 @@ uploads_dir = settings.upload_path
 app.mount("/uploads", StaticFiles(directory=str(uploads_dir)), name="uploads")
 
 # Register API routers
+app.include_router(auth.router)
 app.include_router(health.router)
 app.include_router(map_data.router)
 app.include_router(reports.router)

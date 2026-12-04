@@ -13,6 +13,15 @@ import type {
 } from '../types';
 
 const API_BASE = (import.meta.env.VITE_API_BASE_URL ?? '').replace(/\/$/, '');
+export const TOKEN_STORAGE_KEY = 'pathfind_auth_token';
+
+export interface AuthUser {
+  id: number;
+  email: string;
+  username: string;
+  full_name: string;
+  role: 'citizen' | 'inspector';
+}
 
 export function resolveAssetUrl(path: string): string {
   if (!path) return '';
@@ -21,21 +30,63 @@ export function resolveAssetUrl(path: string): string {
 }
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(`${API_BASE}${path}`, init);
+  const token = localStorage.getItem(TOKEN_STORAGE_KEY);
+  const headers = new Headers(init?.headers || {});
+  if (token && !headers.has('Authorization')) {
+    headers.set('Authorization', `Bearer ${token}`);
+  }
+  const res = await fetch(`${API_BASE}${path}`, { ...init, headers });
   if (!res.ok) {
-    const errText = await res.text();
-    throw new Error(errText || `HTTP ${res.status}`);
+    let message = `Request failed (${res.status})`;
+    try {
+      const data = await res.json();
+      if (data?.detail) message = typeof data.detail === 'string' ? data.detail : JSON.stringify(data.detail);
+    } catch {
+      const txt = await res.text();
+      if (txt) message = txt;
+    }
+    throw new Error(message);
   }
   return res.json() as Promise<T>;
 }
 
 export const api = {
+  // Authentication (Email + OTP)
+  requestOtp: (payload: { email: string; full_name?: string; role?: 'citizen' | 'inspector' }) =>
+    request<{
+      email: string;
+      is_existing_user: boolean;
+      expires_in_minutes: number;
+      delivery_mode: 'smtp_email' | 'sandbox_preview';
+      message: string;
+      sandbox_otp?: string;
+    }>('/api/auth/request-otp', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    }),
+
+  verifyOtp: (payload: { email: string; otp: string }) =>
+    request<{
+      access_token: string;
+      token_type: string;
+      is_new_user: boolean;
+      user: AuthUser;
+    }>('/api/auth/verify-otp', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    }),
+
+  getMe: () => request<AuthUser>('/api/auth/me'),
+
   getHealth: () =>
     request<{
       status: string;
       ai_mode: 'gemini' | 'demo_mode';
       gemini_model: string;
       database_backend: string;
+      demo_contact_email?: string;
       demo_station: { name: string; lat: number; lon: number; is_demo_data: boolean };
     }>('/health'),
 
@@ -254,7 +305,7 @@ export const api = {
     request<PreventiveRecommendation>(`/api/prevention/recommendations/${id}`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ status, actor: 'Inspector (Demo)' }),
+      body: JSON.stringify({ status, actor: 'Reviewer' }),
     }),
 
   getAdminOverview: () =>
@@ -287,4 +338,5 @@ export const api = {
     }>('/api/admin/overview'),
 
   resetDemoDataset: () => request('/api/admin/reset-demo', { method: 'POST' }),
+  clearAllData: () => request('/api/admin/clear-data', { method: 'POST' }),
 };

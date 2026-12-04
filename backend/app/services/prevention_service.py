@@ -135,6 +135,41 @@ def refresh_preventive_recommendations(db: Session) -> List[PreventiveRecommenda
         db.add(rec)
         created.append(rec)
 
+    # Also handle standalone critical/high open reports when no cluster exists yet
+    if not cluster_keys:
+        open_reports = (
+            db.query(AccessibilityReport)
+            .filter(AccessibilityReport.current_status.in_(["open", "reopened"]))
+            .all()
+        )
+        for rep in open_reports:
+            code = f"PREV-RPT-{rep.report_code}"
+            if code in existing_codes:
+                continue
+            rec = PreventiveRecommendation(
+                recommendation_code=code,
+                cluster_key=None,
+                title=f"Field review & preventive check for {rep.defect_category.replace('_', ' ')}",
+                recommended_action=(
+                    f"Investigate {rep.title} and evaluate physical barrier or surface remediation "
+                    "to prevent repeat accessibility disruptions."
+                ),
+                supporting_evidence=[f"{rep.report_code}: {rep.description}"],
+                related_locations=[f"{rep.station_name} ({rep.latitude:.5f}, {rep.longitude:.5f})"],
+                contributing_factors=list((rep.ai_analysis_json or {}).get("possible_root_causes", []))
+                or ["Requires on-site inspection to confirm contributing design factors"],
+                confidence=round(float(rep.evidence_confidence or 0.7), 2),
+                suggested_field_investigation=(
+                    "Inspect surrounding 25m pedestrian approach, clear width, and surface continuity."
+                ),
+                priority_level=rep.severity if rep.severity in ("critical", "high", "medium", "low") else "high",
+                status="proposed",
+                is_demo_data=rep.is_demo_data,
+            )
+            db.add(rec)
+            existing_codes.add(code)
+            created.append(rec)
+
     if created:
         db.commit()
 

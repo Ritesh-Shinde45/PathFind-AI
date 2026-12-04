@@ -3,6 +3,8 @@ import { describe, expect, it, vi } from 'vitest';
 import { MemoryRouter } from 'react-router-dom';
 import { EvidenceBadge, DemoDataTag } from './components/StatusBadge';
 import { GenealogyGraph } from './components/GenealogyGraph';
+import { LoginPage } from './pages/LoginPage';
+import { AuthProvider } from './context/AuthContext';
 
 // Mock fetch globally for component tests
 globalThis.fetch = vi.fn(() =>
@@ -79,5 +81,17 @@ describe('PathFind AI UI Components', () => {
     );
     expect(screen.getByText('RPT-CC-0001')).toBeInTheDocument();
     expect(screen.getByText('REP-INT-0001')).toBeInTheDocument();
+  });
+
+  it('renders Email + OTP login and signup page', () => {
+    render(
+      <AuthProvider>
+        <MemoryRouter>
+          <LoginPage />
+        </MemoryRouter>
+      </AuthProvider>
+    );
+    expect(screen.getByText(/Sign In or Create Account/i)).toBeInTheDocument();
+    expect(screen.getByText(/Send 6-Digit OTP/i)).toBeInTheDocument();
   });
 });

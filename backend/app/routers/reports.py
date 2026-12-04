@@ -16,8 +16,10 @@ from app.models import (
     EvidenceImage,
     InfrastructureAsset,
     PedestrianSegment,
+    User,
 )
 from app.schemas import ImageAnalysisResponse, ReportCreate, ReportCreatedResponse, ReportOut
+from app.services.auth_service import get_optional_current_user
 from app.services.debt_service import SEVERITY_NUMERIC, compute_accessibility_debt, compute_repair_priorities
 from app.services.gemini_service import analyze_infrastructure_image
 from app.services.genealogy_service import haversine_meters, link_report_genealogy
@@ -120,12 +122,16 @@ def get_report(report_id: int, db: Session = Depends(get_db)):
 
 
 @router.post("", response_model=ReportCreatedResponse)
-def create_report(payload: ReportCreate, db: Session = Depends(get_db)):
+def create_report(
+    payload: ReportCreate,
+    db: Session = Depends(get_db),
+    current_user: Optional[User] = Depends(get_optional_current_user),
+):
     """Create a structured defect report, link failure genealogy, update debt & recommendations."""
     count = db.query(AccessibilityReport).count()
-    report_code = f"RPT-CC-{count + 1:04d}"
+    report_code = f"RPT-{count + 1:04d}"
 
-    # Auto-snap to nearest Civil Court asset/segment if omitted and within 35m
+    # Snap to existing asset within 35m, or create a new InfrastructureAsset dynamically from user upload
     asset_id = payload.asset_id
     if asset_id is None:
         nearest_asset = None
@@ -137,6 +143,26 @@ def create_report(payload: ReportCreate, db: Session = Depends(get_db)):
                 nearest_asset = asset
         if nearest_asset:
             asset_id = nearest_asset.id
+        else:
+            asset_count = db.query(InfrastructureAsset).count()
+            node_id = f"NODE-USER-{asset_count + 1:04d}"
+            new_asset = InfrastructureAsset(
+                asset_code=f"LOC-{asset_count + 1:04d}",
+                name=payload.title[:120],
+                asset_type="reported_spot",
+                station_name=payload.station_name,
+                latitude=payload.latitude,
+                longitude=payload.longitude,
+                accessibility_status="blocked" if payload.severity in ("critical", "high") else "partially_accessible",
+                evidence_source=payload.evidence_source,
+                evidence_confidence=payload.evidence_confidence,
+                node_id=node_id,
+                is_demo_data=False,
+                notes=payload.description[:250],
+            )
+            db.add(new_asset)
+            db.flush()
+            asset_id = new_asset.id
 
     segment_id = payload.segment_id
     if segment_id is None and asset_id is not None:
@@ -161,6 +187,7 @@ def create_report(payload: ReportCreate, db: Session = Depends(get_db)):
         station_name=payload.station_name,
         asset_id=asset_id,
         segment_id=segment_id,
+        reporter_id=current_user.id if current_user else None,
         latitude=payload.latitude,
         longitude=payload.longitude,
         defect_category=payload.defect_category,
@@ -173,7 +200,7 @@ def create_report(payload: ReportCreate, db: Session = Depends(get_db)):
         ai_mode=payload.ai_mode,
         ai_analysis_json=payload.ai_analysis_json,
         current_status="open",
-        is_demo_data=True,
+        is_demo_data=False,
     )
     db.add(report)
     db.flush()
@@ -197,10 +224,10 @@ def create_report(payload: ReportCreate, db: Session = Depends(get_db)):
             report_id=report.id,
             event_type="reported",
             summary=f"Report {report_code} created: {payload.title} ({payload.defect_category}, {payload.severity}).",
-            actor_role="citizen",
+            actor_role=current_user.role if current_user else "citizen",
             evidence_source=payload.evidence_source,
             metadata_json={"ai_mode": payload.ai_mode, "confidence": payload.evidence_confidence},
-            is_demo_data=True,
+            is_demo_data=False,
         )
     )
     db.add(
@@ -208,13 +235,13 @@ def create_report(payload: ReportCreate, db: Session = Depends(get_db)):
             action="defect_report_created",
             entity_type="accessibility_reports",
             entity_id=report_code,
-            actor="citizen_or_inspector",
+            actor=current_user.email if current_user and current_user.email else "citizen_or_inspector",
             details={
                 "category": payload.defect_category,
                 "severity": payload.severity,
                 "sandbox_contact": "riteshdadashinde472@gmail.com",
             },
-            is_demo_data=True,
+            is_demo_data=False,
         )
     )
 

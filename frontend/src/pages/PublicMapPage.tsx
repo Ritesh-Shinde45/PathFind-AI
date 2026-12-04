@@ -1,7 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
 import L from 'leaflet';
-import { Link } from 'react-router-dom';
-import { AlertCircle, CheckCircle2, HelpCircle, Navigation, RefreshCw, ShieldAlert } from 'lucide-react';
+import { Link, useNavigate } from 'react-router-dom';
+import {
+  Camera,
+  ChevronDown,
+  ChevronUp,
+  MapPin,
+  Navigation,
+  RefreshCw,
+  ShieldAlert,
+} from 'lucide-react';
 import { api } from '../api/client';
 import type {
   AccessibilityReport,
@@ -9,9 +17,10 @@ import type {
   NetworkAnalysis,
   PedestrianSegment,
 } from '../types';
-import { DemoDataTag, EvidenceBadge, SeverityBadge } from '../components/StatusBadge';
+import { EvidenceBadge, SeverityBadge } from '../components/StatusBadge';
 
 export function PublicMapPage() {
+  const navigate = useNavigate();
   const mapContainerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<L.Map | null>(null);
   const layerGroupRef = useRef<L.LayerGroup | null>(null);
@@ -20,19 +29,15 @@ export function PublicMapPage() {
   const [segments, setSegments] = useState<PedestrianSegment[]>([]);
   const [reports, setReports] = useState<AccessibilityReport[]>([]);
   const [network, setNetwork] = useState<NetworkAnalysis | null>(null);
-  const [originNode, setOriginNode] = useState('NODE-METRO-MAIN-GATE');
-  const [destNode, setDestNode] = useState('NODE-METRO-SOUTH-GATE');
+  const [showNetworkDetails, setShowNetworkDetails] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const loadData = async (orig = originNode, dest = destNode) => {
+  const loadData = async () => {
     setLoading(true);
     setError(null);
     try {
-      const [overview, reps] = await Promise.all([
-        api.getMapOverview(orig, dest),
-        api.listReports(),
-      ]);
+      const [overview, reps] = await Promise.all([api.getMapOverview(), api.listReports()]);
       setAssets(overview.assets);
       setSegments(overview.segments);
       setNetwork(overview.network_analysis);
@@ -50,14 +55,28 @@ export function PublicMapPage() {
 
   useEffect(() => {
     if (!mapContainerRef.current || mapRef.current) return;
-    const map = L.map(mapContainerRef.current).setView([18.5309, 73.8477], 17);
+    const map = L.map(mapContainerRef.current).setView([18.5308, 73.8475], 16);
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
       attribution: '&copy; OpenStreetMap contributors',
       maxZoom: 19,
     }).addTo(map);
     layerGroupRef.current = L.layerGroup().addTo(map);
-    mapRef.current = map;
 
+    map.on('click', (ev: L.LeafletMouseEvent) => {
+      const { lat, lng } = ev.latlng;
+      const popup = L.popup()
+        .setLatLng(ev.latlng)
+        .setContent(
+          `<div style="font-size:12px;">
+            <strong>Selected Location</strong><br/>
+            ${lat.toFixed(5)}, ${lng.toFixed(5)}<br/>
+            <a href="/report?lat=${lat.toFixed(5)}&lon=${lng.toFixed(5)}" style="color:#059669;font-weight:700;text-decoration:underline;">Report issue here &rarr;</a>
+          </div>`
+        );
+      popup.openOn(map);
+    });
+
+    mapRef.current = map;
     return () => {
       map.remove();
       mapRef.current = null;
@@ -66,10 +85,10 @@ export function PublicMapPage() {
 
   useEffect(() => {
     const group = layerGroupRef.current;
-    if (!group) return;
+    const map = mapRef.current;
+    if (!group || !map) return;
     group.clearLayers();
 
-    // Draw pedestrian segments
     segments.forEach((seg) => {
       const latlngs: L.LatLngExpression[] =
         seg.coordinates_json && seg.coordinates_json.length >= 2
@@ -79,7 +98,7 @@ export function PublicMapPage() {
               [seg.to_lat, seg.to_lon],
             ];
 
-      let color = '#64748b'; // unknown
+      let color = '#64748b';
       let dashArray: string | undefined = '4 6';
       if (seg.is_accessible === true) {
         color = '#059669';
@@ -95,28 +114,21 @@ export function PublicMapPage() {
         opacity: 0.9,
         dashArray,
       });
-
-      const statusLabel =
-        seg.is_accessible === true
-          ? 'Verified Accessible'
-          : seg.is_accessible === false
-          ? 'Impaired / Blocked'
-          : 'UNKNOWN (Not assumed accessible)';
-
       line.bindPopup(`
-        <div style="min-width:220px;font-size:12px;">
+        <div style="min-width:200px;font-size:12px;">
           <strong>${seg.segment_code}: ${seg.name}</strong><br/>
-          <span>Status: <b>${statusLabel}</b></span><br/>
-          <span>Source: ${seg.evidence_source} (conf: ${Math.round(seg.evidence_confidence * 100)}%)</span><br/>
-          <span>Width: ${seg.width_m ?? 'Unknown'}m | Slope: ${seg.slope_percent ?? 'Unknown'}%</span><br/>
-          <span>Tactile: ${seg.tactile_paving_continuity} | Obstruction: ${seg.obstructions}</span>
-          ${seg.is_critical_breakpoint ? '<br/><b style="color:#be123c;">CRITICAL NETWORK BREAKPOINT</b>' : ''}
+          <span>Status: <b>${
+            seg.is_accessible === true
+              ? 'Verified Accessible'
+              : seg.is_accessible === false
+              ? 'Blocked / Impaired'
+              : 'Unknown (Unverified)'
+          }</b></span>
         </div>
       `);
       line.addTo(group);
     });
 
-    // Draw assets
     assets.forEach((asset) => {
       const fill =
         asset.accessibility_status === 'accessible'
@@ -126,291 +138,205 @@ export function PublicMapPage() {
           : '#64748b';
 
       const marker = L.circleMarker([asset.latitude, asset.longitude], {
-        radius: asset.asset_type === 'metro_entrance' ? 10 : 7,
+        radius: 8,
         color: '#0f172a',
         weight: 2,
         fillColor: fill,
         fillOpacity: 0.95,
       });
       marker.bindPopup(`
-        <div style="min-width:200px;font-size:12px;">
+        <div style="min-width:190px;font-size:12px;">
           <strong>${asset.name}</strong><br/>
-          <span>Type: ${asset.asset_type} | Status: <b>${asset.accessibility_status}</b></span><br/>
-          <span>Evidence: ${asset.evidence_source}</span><br/>
-          <span>${asset.notes || ''}</span>
+          <span>Status: <b>${asset.accessibility_status}</b></span>
         </div>
       `);
       marker.addTo(group);
     });
 
-    // Draw open/active defect reports
-    reports
-      .filter((r) => r.current_status !== 'closed_recurred')
-      .forEach((rep) => {
-        const marker = L.circleMarker([rep.latitude, rep.longitude], {
-          radius: 9,
-          color: '#ffffff',
-          weight: 2,
-          fillColor: rep.severity === 'critical' ? '#be123c' : '#d97706',
-          fillOpacity: 0.9,
-        });
-        marker.bindPopup(`
-          <div style="min-width:210px;font-size:12px;">
-            <strong>${rep.report_code}: ${rep.title}</strong><br/>
-            <span>Category: ${rep.defect_category}</span><br/>
-            <span>Severity: <b>${rep.severity.toUpperCase()}</b> | Status: ${rep.current_status}</span><br/>
-            <span>Source: ${rep.evidence_source} (${Math.round(rep.evidence_confidence * 100)}%)</span>
-          </div>
-        `);
-        marker.addTo(group);
+    const activeReports = reports.filter((r) => r.current_status !== 'closed_recurred');
+    activeReports.forEach((rep) => {
+      const marker = L.circleMarker([rep.latitude, rep.longitude], {
+        radius: 10,
+        color: '#ffffff',
+        weight: 2,
+        fillColor: rep.severity === 'critical' ? '#be123c' : '#d97706',
+        fillOpacity: 0.95,
       });
+      marker.bindPopup(`
+        <div style="min-width:200px;font-size:12px;">
+          <strong>${rep.report_code}: ${rep.title}</strong><br/>
+          <span>${rep.defect_category.replace(/_/g, ' ')}</span><br/>
+          <span>Severity: <b>${rep.severity.toUpperCase()}</b></span>
+        </div>
+      `);
+      marker.addTo(group);
+    });
+
+    if (activeReports.length > 0) {
+      const latest = activeReports[0];
+      map.setView([latest.latitude, latest.longitude], 16);
+    }
   }, [assets, segments, reports]);
 
+  const openReports = reports.filter((r) => ['open', 'reopened', 'repair_pending_verification'].includes(r.current_status));
+
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-start justify-between gap-4">
+    <div className="space-y-5">
+      {/* Simple Header */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <div className="flex items-center gap-2">
-            <h2 className="text-2xl font-bold text-slate-900">Public Accessibility Map</h2>
-            <DemoDataTag />
-          </div>
-          <p className="text-sm text-slate-600 mt-1">
-            Civil Court Metro Station pedestrian network (OpenStreetMap). Unknown segments are never
-            treated as accessible.
+          <h2 className="text-xl sm:text-2xl font-bold text-slate-900">Accessibility Map</h2>
+          <p className="text-xs sm:text-sm text-slate-600">
+            Tap anywhere on the map to pin an issue, or scan a photo with Gemini Vision.
           </p>
         </div>
         <div className="flex items-center gap-2">
           <Link
             to="/report"
-            className="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold transition"
+            className="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-semibold flex items-center gap-1.5 shadow-sm"
           >
-            + Report Defect Photo
+            <Camera className="w-4 h-4" />
+            Scan & Report
           </Link>
           <button
-            onClick={() => loadData()}
-            className="px-3 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-sm font-medium flex items-center gap-1.5"
+            onClick={loadData}
+            aria-label="Refresh map"
+            className="p-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700"
           >
             <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
-            Refresh
           </button>
         </div>
       </div>
 
       {error && (
-        <div className="p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-800 text-sm">
+        <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs">
           {error}
         </div>
       )}
 
-      {/* Map + Breakpoint Intelligence Panel */}
-      <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
-        <div className="xl:col-span-2 bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-          <div className="px-4 py-3 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs">
-            <div className="flex flex-wrap items-center gap-4">
-              <span className="flex items-center gap-1.5 font-medium">
-                <span className="w-4 h-1 bg-emerald-600 inline-block" /> Verified Accessible
-              </span>
-              <span className="flex items-center gap-1.5 font-medium">
-                <span className="w-4 h-1 bg-rose-600 inline-block" /> Blocked / Defective
-              </span>
-              <span className="flex items-center gap-1.5 font-medium">
-                <span className="w-4 h-1 border-t-2 border-dotted border-slate-500 inline-block" />{' '}
-                Unknown (Unverified)
-              </span>
-            </div>
-            <span className="text-slate-500">OpenStreetMap Tiles</span>
-          </div>
-          <div ref={mapContainerRef} className="h-[440px] w-full" />
+      {/* 3 Quick Summary Cards */}
+      <div className="grid grid-cols-3 gap-2.5 sm:gap-4">
+        <div className="bg-white p-3.5 rounded-2xl border border-slate-200 shadow-sm">
+          <div className="text-[11px] text-slate-500 font-medium">Total Reports</div>
+          <div className="text-xl sm:text-2xl font-bold text-slate-900 mt-0.5">{reports.length}</div>
         </div>
+        <div className="bg-white p-3.5 rounded-2xl border border-slate-200 shadow-sm">
+          <div className="text-[11px] text-slate-500 font-medium">Open Issues</div>
+          <div className="text-xl sm:text-2xl font-bold text-rose-600 mt-0.5">{openReports.length}</div>
+        </div>
+        <div className="bg-white p-3.5 rounded-2xl border border-slate-200 shadow-sm">
+          <div className="text-[11px] text-slate-500 font-medium">Mapped Spots</div>
+          <div className="text-xl sm:text-2xl font-bold text-emerald-700 mt-0.5">{assets.length}</div>
+        </div>
+      </div>
 
-        {/* Network Breakpoint Intelligence */}
-        <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 flex flex-col gap-4">
-          <div className="flex items-center justify-between">
-            <h3 className="font-bold text-slate-900 flex items-center gap-2">
-              <Navigation className="w-4 h-4 text-indigo-600" />
-              Network Breakpoint Intelligence
-            </h3>
+      {/* Map Card */}
+      <div className="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden">
+        <div ref={mapContainerRef} className="h-[340px] sm:h-[440px] w-full" />
+        <div className="px-4 py-2.5 bg-slate-50 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-600">
+          <div className="flex items-center gap-3">
+            <span className="flex items-center gap-1">
+              <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 inline-block" /> Accessible
+            </span>
+            <span className="flex items-center gap-1">
+              <span className="w-2.5 h-2.5 rounded-full bg-rose-600 inline-block" /> Blocked
+            </span>
+            <span className="flex items-center gap-1">
+              <span className="w-2.5 h-2.5 rounded-full bg-slate-500 inline-block" /> Unverified
+            </span>
           </div>
+          <span>Tap map to report at exact GPS</span>
+        </div>
+      </div>
 
-          {network && (
-            <>
-              <div className="grid grid-cols-2 gap-3">
-                <div className="p-3 rounded-xl bg-slate-50 border border-slate-200">
-                  <div className="text-xs text-slate-500">Accessible Connectivity</div>
-                  <div className="text-2xl font-bold text-slate-900">
-                    {network.accessible_connectivity_score}%
-                  </div>
-                  <div className="text-[11px] text-slate-500">
-                    {network.reachable_destinations_strict.length} strict reachable
+      {/* Empty State or Uploaded Reports List */}
+      {reports.length === 0 ? (
+        <div className="bg-white rounded-3xl border border-dashed border-slate-300 p-6 sm:p-8 text-center space-y-3">
+          <div className="w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center mx-auto">
+            <MapPin className="w-6 h-6" />
+          </div>
+          <h3 className="text-base sm:text-lg font-bold text-slate-900">
+            No accessibility issues uploaded yet
+          </h3>
+          <p className="text-xs sm:text-sm text-slate-600 max-w-md mx-auto">
+            Start by uploading a photo of a sidewalk, curb ramp, or crossing. Gemini Vision will
+            extract structured facts and add it right onto this map.
+          </p>
+          <button
+            onClick={() => navigate('/report')}
+            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold"
+          >
+            <Camera className="w-4 h-4" />
+            Upload Your First Photo
+          </button>
+        </div>
+      ) : (
+        <div className="space-y-3">
+          <h3 className="font-bold text-slate-900 text-sm sm:text-base">Reported Issues</h3>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            {reports.map((r) => (
+              <div
+                key={r.id}
+                className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm space-y-2"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-bold text-xs text-slate-500">{r.report_code}</span>
+                  <div className="flex items-center gap-1.5">
+                    <SeverityBadge severity={r.severity} />
+                    <EvidenceBadge source={r.evidence_source} />
                   </div>
                 </div>
-                <div className="p-3 rounded-xl bg-rose-50 border border-rose-200">
-                  <div className="text-xs text-rose-700">Unknown / Blocked</div>
-                  <div className="text-2xl font-bold text-rose-900">
-                    {network.unknown_segments_count} / {network.blocked_or_defective_segments}
-                  </div>
-                  <div className="text-[11px] text-rose-700">Excluded from safe routing</div>
+                <div className="font-semibold text-sm text-slate-900">{r.title}</div>
+                <p className="text-xs text-slate-600 line-clamp-2">{r.description}</p>
+                <div className="text-[11px] text-slate-400">
+                  {r.latitude.toFixed(4)}, {r.longitude.toFixed(4)} • Status:{' '}
+                  {r.current_status.replace(/_/g, ' ')}
                 </div>
               </div>
+            ))}
+          </div>
+        </div>
+      )}
 
-              {/* Alternative Path Query */}
-              <div className="p-3 rounded-xl bg-indigo-50/60 border border-indigo-200 space-y-2">
-                <div className="text-xs font-semibold text-indigo-950">
-                  Alternative Accessible Path Check (Strict Verified Only)
-                </div>
-                <div className="grid grid-cols-1 gap-2 text-xs">
-                  <select
-                    value={originNode}
-                    onChange={(e) => {
-                      setOriginNode(e.target.value);
-                      loadData(e.target.value, destNode);
-                    }}
-                    className="rounded-lg border border-indigo-200 bg-white px-2.5 py-1.5"
-                  >
-                    {assets.map((a) => (
-                      <option key={a.node_id} value={a.node_id}>
-                        From: {a.name}
-                      </option>
-                    ))}
-                  </select>
-                  <select
-                    value={destNode}
-                    onChange={(e) => {
-                      setDestNode(e.target.value);
-                      loadData(originNode, e.target.value);
-                    }}
-                    className="rounded-lg border border-indigo-200 bg-white px-2.5 py-1.5"
-                  >
-                    {assets
-                      .filter((a) => a.node_id !== originNode)
-                      .map((a) => (
-                        <option key={a.node_id} value={a.node_id}>
-                          To: {a.name}
-                        </option>
-                      ))}
-                  </select>
-                </div>
-                {network.alternative_accessible_path && (
-                  <div className="text-xs pt-1">
-                    {network.alternative_accessible_path.accessible_path_found ? (
-                      <div className="text-emerald-800 flex items-start gap-1.5">
-                        <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
-                        <span>
-                          Verified route ({network.alternative_accessible_path.total_length_m}m):{' '}
-                          {network.alternative_accessible_path.segment_codes.join(' -> ')}
-                        </span>
-                      </div>
-                    ) : (
-                      <div className="text-rose-800 flex items-start gap-1.5">
-                        <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
-                        <span>{network.alternative_accessible_path.verification_note}</span>
-                      </div>
-                    )}
-                  </div>
-                )}
-              </div>
+      {/* Collapsible Network Breakpoints Panel (Progressive Disclosure) */}
+      {network && network.total_segments > 0 && (
+        <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+          <button
+            type="button"
+            onClick={() => setShowNetworkDetails(!showNetworkDetails)}
+            className="w-full px-5 py-3.5 flex items-center justify-between text-left hover:bg-slate-50"
+          >
+            <div className="flex items-center gap-2 font-bold text-sm text-slate-900">
+              <Navigation className="w-4 h-4 text-indigo-600" />
+              Network Connectivity & Breakpoints ({network.accessible_connectivity_score}%)
+            </div>
+            {showNetworkDetails ? (
+              <ChevronUp className="w-4 h-4 text-slate-500" />
+            ) : (
+              <ChevronDown className="w-4 h-4 text-slate-500" />
+            )}
+          </button>
 
-              {/* Critical Breakpoints */}
-              <div className="space-y-2 max-h-52 overflow-y-auto">
-                <div className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-                  Critical Network Breakpoints
-                </div>
+          {showNetworkDetails && (
+            <div className="p-4 pt-0 space-y-3 border-t border-slate-100 text-xs">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-3">
                 {network.critical_breakpoints.map((bp) => (
                   <div
                     key={bp.segment_code}
-                    className="p-2.5 rounded-xl border border-slate-200 bg-slate-50 text-xs space-y-1"
+                    className="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-1"
                   >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="font-bold text-slate-900 flex items-center gap-1">
-                        <ShieldAlert className="w-3.5 h-3.5 text-rose-600" />
-                        {bp.segment_code}
-                      </span>
-                      <EvidenceBadge source={bp.evidence_source} />
+                    <div className="font-bold text-slate-900 flex items-center gap-1">
+                      <ShieldAlert className="w-3.5 h-3.5 text-rose-600" />
+                      {bp.segment_code} — {bp.name}
                     </div>
-                    <p className="text-slate-700">{bp.impact_summary}</p>
+                    <p className="text-slate-600">{bp.impact_summary}</p>
                   </div>
                 ))}
               </div>
-            </>
+            </div>
           )}
         </div>
-      </div>
-
-      {/* Segment Attribute Inventory */}
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-        <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
-          <h3 className="font-bold text-slate-900">
-            Pedestrian Segment Attributes & Provenance (DEMO DATA)
-          </h3>
-          <span className="text-xs text-slate-500 flex items-center gap-1">
-            <HelpCircle className="w-3.5 h-3.5" /> Unknown attributes are never assumed accessible
-          </span>
-        </div>
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
-            <thead className="bg-slate-50 text-slate-600 border-b border-slate-200">
-              <tr>
-                <th className="px-4 py-3">Segment</th>
-                <th className="px-4 py-3">Width / Slope</th>
-                <th className="px-4 py-3">Surface / Tactile</th>
-                <th className="px-4 py-3">Obstructions</th>
-                <th className="px-4 py-3">Provenance</th>
-                <th className="px-4 py-3">Accessible?</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {segments.map((s) => (
-                <tr key={s.id} className="hover:bg-slate-50">
-                  <td className="px-4 py-3">
-                    <div className="font-semibold text-slate-900">{s.segment_code}</div>
-                    <div className="text-slate-500">{s.name}</div>
-                  </td>
-                  <td className="px-4 py-3">
-                    {s.width_m ? `${s.width_m}m` : 'Unknown'} /{' '}
-                    {s.slope_percent !== null ? `${s.slope_percent}%` : 'Unknown'}
-                  </td>
-                  <td className="px-4 py-3">
-                    {s.surface_quality} / {s.tactile_paving_continuity}
-                  </td>
-                  <td className="px-4 py-3">{s.obstructions}</td>
-                  <td className="px-4 py-3">
-                    <EvidenceBadge source={s.evidence_source} />
-                  </td>
-                  <td className="px-4 py-3 font-semibold">
-                    {s.is_accessible === true ? (
-                      <span className="text-emerald-700">Verified Accessible</span>
-                    ) : s.is_accessible === false ? (
-                      <span className="text-rose-700">Impaired</span>
-                    ) : (
-                      <span className="text-slate-600">Unknown (Unsafe)</span>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </div>
-
-      {/* Latest Reports Strip */}
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
-        <h3 className="font-bold text-slate-900 mb-3">Recent Defect Reports Around Station</h3>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-          {reports.slice(0, 6).map((r) => (
-            <div key={r.id} className="p-3.5 rounded-xl border border-slate-200 bg-slate-50 space-y-1.5">
-              <div className="flex items-center justify-between gap-2">
-                <span className="font-bold text-sm text-slate-900">{r.report_code}</span>
-                <div className="flex items-center gap-1.5">
-                  <SeverityBadge severity={r.severity} />
-                  <EvidenceBadge source={r.evidence_source} />
-                </div>
-              </div>
-              <div className="text-sm font-medium text-slate-800">{r.title}</div>
-              <div className="text-xs text-slate-600">{r.description}</div>
-            </div>
-          ))}
-        </div>
-      </div>
+      )}
     </div>
   );
 }

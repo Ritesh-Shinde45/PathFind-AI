@@ -6,14 +6,18 @@ from sqlalchemy.orm import Session
 from app.config import get_settings
 from app.database import get_db
 from app.models import (
+    AccessibilityDebtHistory,
     AccessibilityReport,
     AuditLog,
+    DefectEvent,
     EvidenceImage,
+    FailureRelationship,
     InfrastructureAsset,
     PedestrianSegment,
     PreventiveRecommendation,
     RepairIntervention,
     RootCauseHypothesis,
+    VerificationEvent,
 )
 from app.seed import seed_demo_data
 
@@ -75,5 +79,27 @@ def reset_demo_dataset(db: Session = Depends(get_db)):
     seed_demo_data(db, force_reset=True)
     return {
         "status": "ok",
-        "message": "Synthetic Civil Court Metro DEMO DATA reset successfully.",
+        "message": "Optional sample dataset loaded.",
     }
+
+
+@router.post("/clear-data")
+def clear_all_data(db: Session = Depends(get_db)):
+    """Clear all reports, assets, segments, repairs, and recommendations for a clean slate."""
+    for model in [
+        AuditLog,
+        AccessibilityDebtHistory,
+        PreventiveRecommendation,
+        VerificationEvent,
+        RepairIntervention,
+        RootCauseHypothesis,
+        FailureRelationship,
+        EvidenceImage,
+        DefectEvent,
+        AccessibilityReport,
+        PedestrianSegment,
+        InfrastructureAsset,
+    ]:
+        db.query(model).delete()
+    db.commit()
+    return {"status": "ok", "message": "All reports and map data cleared."}

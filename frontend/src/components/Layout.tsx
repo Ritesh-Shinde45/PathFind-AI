@@ -1,44 +1,65 @@
 import { useEffect, useState } from 'react';
-import { NavLink, Outlet } from 'react-router-dom';
+import { Link, NavLink, Outlet } from 'react-router-dom';
 import {
   Activity,
-  AlertTriangle,
   Camera,
   CheckCircle2,
   Compass,
   Flame,
   GitBranch,
+  LayoutGrid,
   ListOrdered,
+  LogIn,
   MapPin,
-  Menu,
-  PlayCircle,
+  PlusCircle,
   ShieldCheck,
-  SlidersHorizontal,
   Sparkles,
+  User,
   X,
 } from 'lucide-react';
 import { api } from '../api/client';
-import { DemoWorkflowGuide } from './DemoWorkflowGuide';
+import { useAuth } from '../context/AuthContext';
 
-const NAV_ITEMS = [
-  { to: '/', label: '1. Public Accessibility Map', icon: MapPin },
-  { to: '/report', label: '2. Citizen Defect Reporting', icon: AlertTriangle },
-  { to: '/ai-analysis', label: '3. AI Image Analysis', icon: Camera },
-  { to: '/hotspots', label: '4. Infrastructure Hotspots', icon: Flame },
-  { to: '/genealogy', label: '5. Failure Genealogy', icon: GitBranch },
-  { to: '/prioritization', label: '6. Repair Prioritization', icon: ListOrdered },
-  { to: '/verification', label: '7. Repair Verification', icon: CheckCircle2 },
-  { to: '/debt', label: '8. Accessibility Debt Index', icon: Activity },
-  { to: '/prevention', label: '9. Preventive Intelligence', icon: Sparkles },
-  { to: '/admin', label: '10. Inspector / Admin', icon: ShieldCheck },
+const NAV_GROUPS = [
+  {
+    heading: 'Explore & Report',
+    items: [
+      { to: '/', label: 'Accessibility Map', icon: MapPin },
+      { to: '/report', label: 'Scan & Report Issue', icon: PlusCircle },
+      { to: '/ai-analysis', label: 'AI Vision Inspector', icon: Camera },
+    ],
+  },
+  {
+    heading: 'Understand Patterns',
+    items: [
+      { to: '/genealogy', label: 'Recurring Failures', icon: GitBranch },
+      { to: '/hotspots', label: 'Hotspot Trends', icon: Flame },
+      { to: '/debt', label: 'Accessibility Impact', icon: Activity },
+    ],
+  },
+  {
+    heading: 'Fix & Prevent',
+    items: [
+      { to: '/prioritization', label: 'Fix Priority Queue', icon: ListOrdered },
+      { to: '/verification', label: 'Verify Repairs', icon: CheckCircle2 },
+      { to: '/prevention', label: 'Prevention Advice', icon: Sparkles },
+      { to: '/admin', label: 'Workspace & Data', icon: ShieldCheck },
+    ],
+  },
+];
+
+const MOBILE_TABS = [
+  { to: '/', label: 'Map', icon: MapPin },
+  { to: '/report', label: 'Report', icon: PlusCircle },
+  { to: '/genealogy', label: 'Patterns', icon: GitBranch },
+  { to: '/verification', label: 'Repairs', icon: CheckCircle2 },
 ];
 
 export function Layout() {
-  const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [guideOpen, setGuideOpen] = useState(false);
+  const { user } = useAuth();
+  const [moreOpen, setMoreOpen] = useState(false);
   const [aiMode, setAiMode] = useState<'gemini' | 'demo_mode'>('demo_mode');
-  const [geminiModel, setGeminiModel] = useState('gemini-2.5-flash');
-  const [dbBackend, setDbBackend] = useState('sqlite_demo_fallback');
+  const [geminiModel, setGeminiModel] = useState('gemini-3.1-flash-lite');
 
   useEffect(() => {
     api
@@ -46,141 +67,209 @@ export function Layout() {
       .then((h) => {
         setAiMode(h.ai_mode);
         setGeminiModel(h.gemini_model);
-        setDbBackend(h.database_backend);
       })
       .catch(() => {
-        /* keep safe defaults */
+        /* safe defaults */
       });
   }, []);
 
   return (
     <div className="min-h-screen flex flex-col lg:flex-row bg-slate-50 text-slate-900">
-      {/* Mobile Header */}
-      <header className="lg:hidden flex items-center justify-between px-4 py-3 bg-slate-900 text-white sticky top-0 z-30 shadow">
-        <div className="flex items-center gap-2">
-          <Compass className="w-6 h-6 text-emerald-400" />
-          <div>
-            <div className="font-bold text-sm leading-tight">PathFind AI</div>
-            <div className="text-[11px] text-slate-300">Pune Metro Accessibility</div>
+      {/* Clean Mobile Top Bar */}
+      <header className="lg:hidden pt-safe flex items-center justify-between px-4 py-3 bg-white border-b border-slate-200 sticky top-0 z-30">
+        <Link to="/" className="flex items-center gap-2.5">
+          <div className="w-8 h-8 rounded-xl bg-emerald-600 text-white flex items-center justify-center shadow-sm">
+            <Compass className="w-5 h-5" />
           </div>
-        </div>
-        <div className="flex items-center gap-2">
-          <button
-            onClick={() => setGuideOpen(true)}
-            className="px-2.5 py-1.5 rounded bg-emerald-600 text-xs font-semibold flex items-center gap-1"
-          >
-            <PlayCircle className="w-3.5 h-3.5" /> Demo
-          </button>
-          <button
-            onClick={() => setSidebarOpen(!sidebarOpen)}
-            aria-label="Toggle navigation"
-            className="p-2 rounded hover:bg-slate-800"
-          >
-            {sidebarOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
-          </button>
-        </div>
+          <div>
+            <div className="font-bold text-sm text-slate-900 leading-none">PathFind AI</div>
+            <div className="text-[11px] text-slate-500 mt-0.5">
+              {aiMode === 'gemini' ? 'Gemini Vision Active' : 'Demo AI Mode'}
+            </div>
+          </div>
+        </Link>
+
+        <Link
+          to="/login"
+          className="px-3 py-1.5 rounded-full text-xs font-semibold border border-slate-200 bg-slate-50 text-slate-800 flex items-center gap-1.5"
+        >
+          {user ? (
+            <>
+              <User className="w-3.5 h-3.5 text-emerald-600" />
+              <span className="max-w-[95px] truncate">{user.full_name.split(' ')[0]}</span>
+            </>
+          ) : (
+            <>
+              <LogIn className="w-3.5 h-3.5 text-indigo-600" />
+              <span>Sign In</span>
+            </>
+          )}
+        </Link>
       </header>
 
-      {/* Sidebar */}
-      <aside
-        className={`${
-          sidebarOpen ? 'translate-x-0' : '-translate-x-full'
-        } lg:translate-x-0 fixed lg:sticky top-0 left-0 z-40 h-screen w-72 bg-slate-900 text-slate-100 flex flex-col transition-transform duration-200 shrink-0`}
-      >
+      {/* Desktop Sidebar */}
+      <aside className="hidden lg:flex lg:sticky top-0 left-0 h-screen w-68 bg-slate-900 text-slate-100 flex-col shrink-0">
         <div className="p-5 border-b border-slate-800">
-          <div className="flex items-center gap-2.5">
-            <div className="p-2 rounded-lg bg-emerald-500/20 border border-emerald-400/30">
+          <Link to="/" className="flex items-center gap-2.5">
+            <div className="p-2 rounded-xl bg-emerald-500/20 border border-emerald-400/30">
               <Compass className="w-6 h-6 text-emerald-400" />
             </div>
             <div>
               <h1 className="font-bold text-lg tracking-tight text-white">PathFind AI</h1>
-              <p className="text-xs text-slate-400">Pune Metro Civic Intelligence</p>
+              <p className="text-xs text-slate-400">Accessibility Intelligence</p>
             </div>
-          </div>
-          <p className="mt-3 text-xs text-slate-300 leading-relaxed">
-            Helping cities become accessible, not just helping people navigate them.
-          </p>
+          </Link>
         </div>
 
-        <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-1">
-          {NAV_ITEMS.map(({ to, label, icon: Icon }) => (
-            <NavLink
-              key={to}
-              to={to}
-              end={to === '/'}
-              onClick={() => setSidebarOpen(false)}
-              className={({ isActive }) =>
-                `flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors ${
-                  isActive
-                    ? 'bg-emerald-600 text-white shadow-sm'
-                    : 'text-slate-300 hover:bg-slate-800 hover:text-white'
-                }`
-              }
-            >
-              <Icon className="w-4 h-4 shrink-0" />
-              <span className="truncate">{label}</span>
-            </NavLink>
+        <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-5">
+          {NAV_GROUPS.map((group) => (
+            <div key={group.heading} className="space-y-1">
+              <div className="px-3 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                {group.heading}
+              </div>
+              {group.items.map(({ to, label, icon: Icon }) => (
+                <NavLink
+                  key={to}
+                  to={to}
+                  end={to === '/'}
+                  className={({ isActive }) =>
+                    `flex items-center gap-2.5 px-3 py-2 rounded-xl text-sm font-medium transition-colors ${
+                      isActive
+                        ? 'bg-emerald-600 text-white shadow-sm'
+                        : 'text-slate-300 hover:bg-slate-800 hover:text-white'
+                    }`
+                  }
+                >
+                  <Icon className="w-4 h-4 shrink-0" />
+                  <span className="truncate">{label}</span>
+                </NavLink>
+              ))}
+            </div>
           ))}
         </nav>
 
         <div className="p-4 border-t border-slate-800 space-y-2.5 text-xs">
-          <button
-            onClick={() => setGuideOpen(true)}
-            className="w-full py-2 px-3 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white font-semibold flex items-center justify-center gap-2 transition"
+          <Link
+            to="/login"
+            className="w-full py-2.5 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-semibold flex items-center justify-between transition"
           >
-            <PlayCircle className="w-4 h-4" />
-            14-Step Demo Guide
-          </button>
-          <div className="rounded-lg bg-slate-800/80 p-2.5 space-y-1 text-[11px] text-slate-300">
-            <div className="flex items-center justify-between">
-              <span className="text-slate-400">AI Engine:</span>
-              <span
-                className={`font-semibold ${
-                  aiMode === 'gemini' ? 'text-emerald-400' : 'text-amber-400'
-                }`}
-              >
-                {aiMode === 'gemini' ? `Gemini (${geminiModel})` : 'DEMO MODE (Mock AI)'}
-              </span>
-            </div>
-            <div className="flex items-center justify-between">
-              <span className="text-slate-400">DB:</span>
-              <span className="font-mono text-slate-200">{dbBackend}</span>
-            </div>
+            <span className="flex items-center gap-2 truncate">
+              <User className="w-4 h-4 text-emerald-400 shrink-0" />
+              <span className="truncate">{user ? user.email : 'Sign In / Sign Up (OTP)'}</span>
+            </span>
+          </Link>
+          <div className="flex items-center justify-between px-1 text-[11px] text-slate-400">
+            <span>AI Engine</span>
+            <span className={aiMode === 'gemini' ? 'text-emerald-400 font-semibold' : 'text-amber-400 font-semibold'}>
+              {aiMode === 'gemini' ? geminiModel : 'Demo AI'}
+            </span>
           </div>
         </div>
       </aside>
 
-      {/* Main Content */}
+      {/* Main Content Area */}
       <div className="flex-1 flex flex-col min-w-0">
-        {/* Top Transparency Banner */}
-        <div className="bg-amber-50 border-b border-amber-200 px-4 lg:px-8 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-amber-950">
-          <div className="flex items-center gap-2">
-            <SlidersHorizontal className="w-4 h-4 text-amber-700 shrink-0" />
-            <span>
-              <strong>HACKATHON CONCEPT DEMO:</strong> Illustrative sandbox around{' '}
-              <strong>Civil Court Metro Station, Pune</strong>. Not affiliated with or connected to
-              any civic/transit authority; simulated reports route only to{' '}
-              <strong>riteshdadashinde472@gmail.com</strong>.{' '}
-              <em>Unknown status never implies accessible.</em>
-            </span>
-          </div>
+        {/* Compact Subtle Header Note on Desktop */}
+        <div className="hidden lg:flex bg-white border-b border-slate-200 px-8 py-2.5 items-center justify-between text-xs text-slate-600">
+          <span>
+            Independent Hackathon Prototype • Sandbox Contact:{' '}
+            <strong className="text-slate-800">riteshdadashinde472@gmail.com</strong>
+          </span>
           <span
             className={`px-2.5 py-0.5 rounded-full font-semibold border ${
               aiMode === 'gemini'
-                ? 'bg-emerald-100 text-emerald-900 border-emerald-300'
-                : 'bg-amber-200 text-amber-950 border-amber-400'
+                ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                : 'bg-amber-50 text-amber-800 border-amber-200'
             }`}
           >
-            {aiMode === 'gemini' ? 'Gemini API Live' : 'AI: DEMO MODE (No API Key)'}
+            {aiMode === 'gemini' ? `Gemini Vision Live (${geminiModel})` : 'Demo AI Mode'}
           </span>
         </div>
 
-        <main className="flex-1 p-4 lg:p-8 max-w-7xl w-full mx-auto">
+        <main className="flex-1 p-4 pb-24 lg:p-8 lg:pb-10 max-w-6xl w-full mx-auto">
           <Outlet />
         </main>
       </div>
 
-      {guideOpen && <DemoWorkflowGuide onClose={() => setGuideOpen(false)} />}
+      {/* Native-style Mobile Bottom Navigation Bar */}
+      <nav className="lg:hidden pb-safe fixed bottom-0 inset-x-0 z-30 bg-white border-t border-slate-200 grid grid-cols-5 h-16">
+        {MOBILE_TABS.map(({ to, label, icon: Icon }) => (
+          <NavLink
+            key={to}
+            to={to}
+            end={to === '/'}
+            onClick={() => setMoreOpen(false)}
+            className={({ isActive }) =>
+              `flex flex-col items-center justify-center gap-1 text-[11px] font-medium ${
+                isActive ? 'text-emerald-600' : 'text-slate-500'
+              }`
+            }
+          >
+            <Icon className="w-5 h-5" />
+            <span>{label}</span>
+          </NavLink>
+        ))}
+        <button
+          type="button"
+          onClick={() => setMoreOpen(!moreOpen)}
+          className={`flex flex-col items-center justify-center gap-1 text-[11px] font-medium ${
+            moreOpen ? 'text-emerald-600' : 'text-slate-500'
+          }`}
+        >
+          <LayoutGrid className="w-5 h-5" />
+          <span>More</span>
+        </button>
+      </nav>
+
+      {/* Mobile "More Features" Sheet */}
+      {moreOpen && (
+        <div className="lg:hidden fixed inset-0 z-40 bg-slate-900/50 flex items-end" onClick={() => setMoreOpen(false)}>
+          <div
+            className="bg-white w-full rounded-t-3xl p-5 pb-safe space-y-4 max-h-[82vh] overflow-y-auto"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between">
+              <h3 className="font-bold text-base text-slate-900">All Tools & Dashboards</h3>
+              <button
+                onClick={() => setMoreOpen(false)}
+                className="p-1.5 rounded-full bg-slate-100 text-slate-600"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="grid grid-cols-2 gap-2.5">
+              {NAV_GROUPS.flatMap((g) => g.items).map(({ to, label, icon: Icon }) => (
+                <NavLink
+                  key={to}
+                  to={to}
+                  onClick={() => setMoreOpen(false)}
+                  className={({ isActive }) =>
+                    `flex items-center gap-2.5 p-3 rounded-2xl border text-xs font-semibold ${
+                      isActive
+                        ? 'bg-emerald-50 border-emerald-300 text-emerald-900'
+                        : 'bg-slate-50 border-slate-200 text-slate-800'
+                    }`
+                  }
+                >
+                  <Icon className="w-4 h-4 shrink-0 text-emerald-600" />
+                  <span>{label}</span>
+                </NavLink>
+              ))}
+              <NavLink
+                to="/login"
+                onClick={() => setMoreOpen(false)}
+                className="flex items-center gap-2.5 p-3 rounded-2xl border bg-indigo-50 border-indigo-200 text-indigo-900 text-xs font-semibold col-span-2"
+              >
+                <User className="w-4 h-4 shrink-0" />
+                <span>{user ? `Account (${user.email})` : 'Sign In / Sign Up with Email OTP'}</span>
+              </NavLink>
+            </div>
+            <p className="text-[11px] text-slate-500 text-center">
+              Independent Hackathon Prototype • Contact: riteshdadashinde472@gmail.com
+            </p>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

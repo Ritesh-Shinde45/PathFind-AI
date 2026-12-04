@@ -254,26 +254,56 @@ def analyze_infrastructure_image(
         from google import genai
         from google.genai import types
 
-        client = genai.Client(api_key=settings.gemini_api_key)
+        client = genai.Client(
+            api_key=settings.gemini_api_key,
+            http_options=types.HttpOptions(timeout=25000),
+        )
         prompt = (
-            f"Context from reporter (unverified): {context_hint or 'Pune Metro pedestrian accessibility check'}.\n"
+            f"Context from reporter (unverified): {context_hint or 'Pedestrian accessibility inspection'}.\n"
             f"Image dimensions: {width}x{height}.\n"
             "Inspect the image and return structured accessibility defect analysis JSON."
         )
 
-        response = client.models.generate_content(
-            model=settings.gemini_model,
-            contents=[
-                types.Part.from_bytes(data=image_bytes, mime_type=mime_type),
-                prompt,
-            ],
-            config=types.GenerateContentConfig(
-                system_instruction=ANALYSIS_SYSTEM_PROMPT,
-                response_mime_type="application/json",
-                response_schema=GeminiDefectAnalysis,
-                temperature=0.2,
-            ),
-        )
+        candidates = []
+        for m in [
+            "gemini-3.1-flash-lite",
+            settings.gemini_model,
+            "gemini-3.8-flash",
+            "gemini-3.7-flash",
+            "gemini-3.6-flash",
+            "gemini-3.5-flash",
+            "gemini-3.5-flash-lite",
+        ]:
+            if m and m not in candidates:
+                candidates.append(m)
+
+        last_exc: Optional[Exception] = None
+        response = None
+        used_model = settings.gemini_model
+        for model_name in candidates:
+            try:
+                response = client.models.generate_content(
+                    model=model_name,
+                    contents=[
+                        types.Part.from_bytes(data=image_bytes, mime_type=mime_type),
+                        prompt,
+                    ],
+                    config=types.GenerateContentConfig(
+                        system_instruction=ANALYSIS_SYSTEM_PROMPT,
+                        response_mime_type="application/json",
+                        response_schema=GeminiDefectAnalysis,
+                        temperature=0.2,
+                    ),
+                )
+                used_model = model_name
+                break
+            except Exception as model_exc:
+                last_exc = model_exc
+                logger.warning("Gemini model %s failed (%s); trying next fallback.", model_name, model_exc)
+
+        if response is None:
+            raise last_exc or RuntimeError("All Gemini models failed.")
+
         raw_text = response.text or "{}"
         parsed = GeminiDefectAnalysis.model_validate_json(raw_text)
         # Filter affected_mobility_groups strictly to allowed canonical categories
@@ -284,7 +314,7 @@ def analyze_infrastructure_image(
 
         return {
             "ai_mode": "gemini",
-            "model_used": settings.gemini_model,
+            "model_used": used_model,
             "demo_mode_notice": None,
             "analysis": parsed,
         }
@@ -382,29 +412,51 @@ def compare_before_after_images(
         before_bytes, before_mime, _, _ = _read_image_bytes(before_path)
         after_bytes, after_mime, _, _ = _read_image_bytes(after_path)
 
-        client = genai.Client(api_key=settings.gemini_api_key)
+        client = genai.Client(
+            api_key=settings.gemini_api_key,
+            http_options=types.HttpOptions(timeout=25000),
+        )
         prompt = (
             f"Compare BEFORE image (first) and AFTER image (second).\n"
             f"Inspector context: {context_notes or 'Repair verification check'}.\n"
             "Return JSON matching BeforeAfterComparisonResult."
         )
-        response = client.models.generate_content(
-            model=settings.gemini_model,
-            contents=[
-                types.Part.from_bytes(data=before_bytes, mime_type=before_mime),
-                types.Part.from_bytes(data=after_bytes, mime_type=after_mime),
-                prompt,
-            ],
-            config=types.GenerateContentConfig(
-                system_instruction=COMPARE_SYSTEM_PROMPT,
-                response_mime_type="application/json",
-                response_schema=BeforeAfterComparisonResult,
-                temperature=0.2,
-            ),
-        )
+        cmp_candidates = []
+        for m in ["gemini-3.1-flash-lite", settings.gemini_model, "gemini-3.8-flash", "gemini-3.5-flash"]:
+            if m and m not in cmp_candidates:
+                cmp_candidates.append(m)
+
+        response = None
+        used_model = settings.gemini_model
+        last_exc: Optional[Exception] = None
+        for model_name in cmp_candidates:
+            try:
+                response = client.models.generate_content(
+                    model=model_name,
+                    contents=[
+                        types.Part.from_bytes(data=before_bytes, mime_type=before_mime),
+                        types.Part.from_bytes(data=after_bytes, mime_type=after_mime),
+                        prompt,
+                    ],
+                    config=types.GenerateContentConfig(
+                        system_instruction=COMPARE_SYSTEM_PROMPT,
+                        response_mime_type="application/json",
+                        response_schema=BeforeAfterComparisonResult,
+                        temperature=0.2,
+                    ),
+                )
+                used_model = model_name
+                break
+            except Exception as model_exc:
+                last_exc = model_exc
+                logger.warning("Gemini compare model %s failed: %s", model_name, model_exc)
+
+        if response is None:
+            raise last_exc or RuntimeError("All Gemini comparison models failed.")
+
         parsed = BeforeAfterComparisonResult.model_validate_json(response.text or "{}")
         parsed.ai_mode = "gemini"
-        parsed.model_used = settings.gemini_model
+        parsed.model_used = used_model
         parsed.demo_mode_notice = None
         parsed.requires_human_confirmation = True
         return parsed
