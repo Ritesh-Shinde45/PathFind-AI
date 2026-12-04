@@ -20,6 +20,7 @@ venv/
 # Backend uploads (user-uploaded runtime images)
 backend/uploads/*
 !backend/uploads/.gitkeep
+backend/test_uploads/
 
 # Node / Frontend
 frontend/node_modules/
