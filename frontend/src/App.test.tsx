@@ -5,6 +5,7 @@ import { EvidenceBadge, DemoDataTag } from './components/StatusBadge';
 import { GenealogyGraph } from './components/GenealogyGraph';
 import { LoginPage } from './pages/LoginPage';
 import { AuthProvider } from './context/AuthContext';
+import { GeminiAnalysisCard } from './components/GeminiAnalysisCard';
 
 // Mock fetch globally for component tests
 globalThis.fetch = vi.fn(() =>
@@ -93,5 +94,34 @@ describe('PathFind AI UI Components', () => {
     );
     expect(screen.getByText(/Sign In or Create Account/i)).toBeInTheDocument();
     expect(screen.getByText(/Send 6-Digit OTP/i)).toBeInTheDocument();
+  });
+
+  it('renders executive GeminiAnalysisCard with facts, hypotheses, and limitations', () => {
+    render(
+      <GeminiAnalysisCard
+        result={{
+          image_id: 1,
+          image_url: '/uploads/test.jpg',
+          ai_mode: 'gemini',
+          model_used: 'gemini-3.1-flash-lite',
+          is_demo_data: false,
+          analysis: {
+            defect_category: 'blocked_wheelchair_ramp',
+            observed_facts: ['Two-wheeler parked across ramp apron'],
+            severity: 'critical',
+            affected_mobility_groups: ['Wheelchair users'],
+            temporary_or_permanent: 'temporary',
+            confidence: 0.91,
+            possible_root_causes: ['Missing physical bollards'],
+            recommended_inspection: ['Measure ramp clearance'],
+            evidence_limitations: ['Single angle photo'],
+          },
+        }}
+      />
+    );
+    expect(screen.getByText(/blocked wheelchair ramp/i)).toBeInTheDocument();
+    expect(screen.getByText(/Observed Visual Facts/i)).toBeInTheDocument();
+    expect(screen.getByText(/Two-wheeler parked across ramp apron/i)).toBeInTheDocument();
+    expect(screen.getByText(/91%/i)).toBeInTheDocument();
   });
 });

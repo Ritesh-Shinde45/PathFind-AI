@@ -8,6 +8,12 @@ import type {
   VerificationOutcome,
 } from '../types';
 
+import {
+  captureNativePhoto,
+  isNativeAndroid,
+  prepareImageFile,
+} from '../utils/imageCompress';
+
 export function RepairVerifyPage() {
   const [searchParams] = useSearchParams();
   const [reports, setReports] = useState<AccessibilityReport[]>([]);
@@ -349,39 +355,78 @@ export function RepairVerifyPage() {
               </div>
 
               <div className="flex flex-wrap gap-2">
-                <label className="px-3 py-2 rounded-xl border border-emerald-300 bg-emerald-50 text-emerald-900 text-xs font-semibold cursor-pointer flex items-center gap-1.5">
-                  <Camera className="w-3.5 h-3.5" />
-                  Take After Photo
-                  <input
-                    type="file"
-                    accept="image/*"
-                    capture="environment"
-                    className="hidden"
-                    onChange={(e) => {
-                      const f = e.target.files?.[0];
-                      if (f) {
-                        setAfterFile(f);
-                        setAfterPreview(URL.createObjectURL(f));
-                      }
-                    }}
-                  />
-                </label>
-                <label className="px-3 py-2 rounded-xl border border-slate-300 bg-slate-50 text-xs font-semibold cursor-pointer flex items-center gap-1.5">
-                  <FileUp className="w-3.5 h-3.5" />
-                  Choose Photo
-                  <input
-                    type="file"
-                    accept="image/png,image/jpeg,image/webp"
-                    className="hidden"
-                    onChange={(e) => {
-                      const f = e.target.files?.[0];
-                      if (f) {
-                        setAfterFile(f);
-                        setAfterPreview(URL.createObjectURL(f));
-                      }
-                    }}
-                  />
-                </label>
+                {isNativeAndroid() ? (
+                  <>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        try {
+                          const p = await captureNativePhoto('camera');
+                          setAfterFile(p.file);
+                          setAfterPreview(p.previewUrl);
+                        } catch {}
+                      }}
+                      className="px-3 py-2 rounded-xl border border-teal-300 bg-teal-50 text-teal-950 text-xs font-semibold flex items-center gap-1.5"
+                    >
+                      <Camera className="w-3.5 h-3.5" />
+                      Take After Photo
+                    </button>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        try {
+                          const p = await captureNativePhoto('gallery');
+                          setAfterFile(p.file);
+                          setAfterPreview(p.previewUrl);
+                        } catch {}
+                      }}
+                      className="px-3 py-2 rounded-xl border border-slate-300 bg-slate-50 text-xs font-semibold flex items-center gap-1.5"
+                    >
+                      <FileUp className="w-3.5 h-3.5" />
+                      Gallery
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <label className="px-3 py-2 rounded-xl border border-teal-300 bg-teal-50 text-teal-950 text-xs font-semibold cursor-pointer flex items-center gap-1.5">
+                      <Camera className="w-3.5 h-3.5" />
+                      Take After Photo
+                      <input
+                        type="file"
+                        accept="image/*"
+                        capture="environment"
+                        className="hidden"
+                        onChange={async (e) => {
+                          const f = e.target.files?.[0];
+                          e.target.value = '';
+                          if (f) {
+                            const p = await prepareImageFile(f);
+                            setAfterFile(p.file);
+                            setAfterPreview(p.previewUrl);
+                          }
+                        }}
+                      />
+                    </label>
+                    <label className="px-3 py-2 rounded-xl border border-slate-300 bg-slate-50 text-xs font-semibold cursor-pointer flex items-center gap-1.5">
+                      <FileUp className="w-3.5 h-3.5" />
+                      Choose Photo
+                      <input
+                        type="file"
+                        accept="image/png,image/jpeg,image/webp"
+                        className="hidden"
+                        onChange={async (e) => {
+                          const f = e.target.files?.[0];
+                          e.target.value = '';
+                          if (f) {
+                            const p = await prepareImageFile(f);
+                            setAfterFile(p.file);
+                            setAfterPreview(p.previewUrl);
+                          }
+                        }}
+                      />
+                    </label>
+                  </>
+                )}
                 <button
                   type="button"
                   onClick={handleCompare}
